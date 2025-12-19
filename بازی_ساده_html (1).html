@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+<meta charset="UTF-8">
+<title>Mahbod Game – Ultimate Shooter FINAL</title>
+<style>
+body{margin:0;background:#020617;color:#e5e7eb;font-family:sans-serif;display:flex;flex-direction:column;align-items:center}
+canvas{background:#000;border:3px solid #38bdf8;margin-top:10px;touch-action:none}
+#hud,#menu{margin-top:6px;font-size:14px}
+button{padding:6px 12px;border:none;border-radius:6px;background:#38bdf8;font-weight:bold}
+</style>
+</head>
+<body>
+<h2>🎮 Mahbod Game – Ultimate Shooter</h2>
+<div id="menu"><button onclick="startGame()">Start Game</button></div>
+<div id="hud" style="display:none">Score:<span id="score">0</span> | HP:<span id="hp">3</span> | Boss:<span id="bossHp">-</span></div>
+<canvas id="game" width="400" height="600" style="display:none"></canvas>
+
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let running=false,paused=false;
+
+// ===== STATE =====
+let score,hp;
+const player={x:200,y:520,r:14,speed:5,dash:false,dashTime:0};
+let bullets=[],enemies=[],boss=null,particles=[];
+
+// ===== INPUT =====
+const keys={};
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape') paused=!paused;
+ keys[e.key]=true;
+});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+
+// ===== START =====
+function startGame(){
+ score=0;hp=3;bullets=[];enemies=[];boss=null;particles=[];
+ running=true;paused=false;
+ document.getElementById('menu').style.display='none';
+ document.getElementById('hud').style.display='block';
+ c.style.display='block';
+ loop();
+}
+
+// ===== SHOOT & DASH =====
+let shootCD=0;
+function shoot(){if(shootCD<=0){bullets.push({x:player.x,y:player.y,r:4,s:9});shootCD=8;}}
+function dash(){if(!player.dash){player.dash=true;player.dashTime=10;}}
+
+// ===== ENEMY TYPES =====
+function spawnEnemy(){
+ const t=Math.random();
+ enemies.push({
+  x:Math.random()*360,y:-20,
+  s:t<0.33?1.5:t<0.66?2.5:2,
+  hp:t<0.66?1:3,
+  zigzag:t>0.66
+ });
+}
+setInterval(spawnEnemy,800);
+
+// ===== BOSS =====
+function spawnBoss(){boss={x:100,y:40,w:200,h:40,hp:50,phase:1};}
+
+// ===== PARTICLES =====
+function explode(x,y){for(let i=0;i<10;i++)particles.push({x,y,dx:(Math.random()-.5)*4,dy:(Math.random()-.5)*4,l:20});}
+
+// ===== LOOP =====
+function loop(){
+ if(!running)return;
+ if(!paused){
+  ctx.clearRect(0,0,400,600);
+
+  // input
+  if(keys['ArrowLeft']) player.x-=player.speed*1.5;
+  if(keys['ArrowRight']) player.x+=player.speed*1.5;
+  if(keys[' ']) shoot();
+  if(keys['Shift']) dash();
+
+  if(player.dash){player.dashTime--;player.x+=0;if(player.dashTime<=0)player.dash=false;}
+  if(shootCD>0)shootCD--;
+
+  bullets.forEach(b=>b.y-=b.s);
+  enemies.forEach(e=>{e.y+=e.s;if(e.zigzag)e.x+=Math.sin(e.y/20)*2});
+
+  // collisions
+  enemies.forEach((e,ei)=>{
+   bullets.forEach((b,bi)=>{
+    if(b.x>e.x&&b.x<e.x+20&&b.y>e.y&&b.y<e.y+20){
+     e.hp--;bullets.splice(bi,1);
+     if(e.hp<=0){explode(e.x,e.y);enemies.splice(ei,1);score++;}
+    }
+   });
+  });
+
+  if(score>=10&&!boss)spawnBoss();
+
+  if(boss){
+   bullets.forEach((b,bi)=>{
+    if(b.x>boss.x&&b.x<boss.x+boss.w&&b.y>boss.y&&b.y<boss.y+boss.h){
+     boss.hp--;bullets.splice(bi,1);
+     if(boss.hp<=25)boss.phase=2;
+     if(boss.hp<=0){explode(boss.x+100,boss.y+20);boss=null;score+=10;}
+    }
+   });
+  }
+
+  // particles
+  particles.forEach(p=>{p.x+=p.dx;p.y+=p.dy;p.l--});
+  particles=particles.filter(p=>p.l>0);
+
+  // draw
+  ctx.fillStyle='#22c55e';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#eab308';bullets.forEach(b=>{ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);ctx.fill();});
+  ctx.fillStyle='#ef4444';enemies.forEach(e=>ctx.fillRect(e.x,e.y,20,20));
+
+  if(boss){ctx.fillStyle=boss.phase===1?'#7c2d12':'#dc2626';ctx.fillRect(boss.x,boss.y,boss.w,boss.h);}
+  ctx.fillStyle='#fff';particles.forEach(p=>ctx.fillRect(p.x,p.y,2,2));
+
+  document.getElementById('score').innerText=score;
+  document.getElementById('hp').innerText=hp;
+  document.getElementById('bossHp').innerText=boss?boss.hp:'-';
+ }
+ requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
